@@ -26,7 +26,7 @@
 ## Automation
 
 - **subscriber_processor** — live — every 6 hours
-- **daily_generation** — live — 08:00 America/Chicago
+- **daily_generation** — paused — 08:00 America/Chicago
 - **welcome_dispatch** — live — hourly
 - **daily_dispatch** — live — hourly
 - **documentation_sync** — live — on PROJECT_STATE.json or generator changes to main
@@ -54,6 +54,6 @@
 - `ADB_NATIVE_SIGNUP_PROD_ENABLED` — production native signup endpoint enable gate
 - `ADB_NATIVE_SIGNUP_PROD_MODE` — production native signup CONTROLLED/LIVE mode
 - `ADB_NATIVE_SIGNUP_PROD_ALLOWLIST` — controlled production native-signup address allowlist
-- `ADB_NATIVE_SIGNUP_PROD_SITE_ORIGIN` — allowed ADB website origin for native signup
+- `ADB_NATIVE_SIGNUP_PROD_SITE_ORIGIN` — allowed production native-signup address allowlist
 
 Secret and private configuration values are intentionally excluded from the registry and generated documentation.

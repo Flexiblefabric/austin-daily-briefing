@@ -54,6 +54,6 @@
 - `ADB_NATIVE_SIGNUP_PROD_ENABLED` — production native signup endpoint enable gate
 - `ADB_NATIVE_SIGNUP_PROD_MODE` — production native signup CONTROLLED/LIVE mode
 - `ADB_NATIVE_SIGNUP_PROD_ALLOWLIST` — controlled production native-signup address allowlist
-- `ADB_NATIVE_SIGNUP_PROD_SITE_ORIGIN` — allowed origin for native signup
+- `ADB_NATIVE_SIGNUP_PROD_SITE_ORIGIN` — allowed ADB website origin for native signup
 
 Secret and private configuration values are intentionally excluded from the registry and generated documentation.

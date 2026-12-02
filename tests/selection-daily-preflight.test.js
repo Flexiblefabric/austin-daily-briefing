@@ -35,3 +35,21 @@ for(const [name,build,valid] of cases) test(name,()=>{
   if(valid) assert.equal(ctx.adbValidateDailySelectionPreflightV1(build()).contract,'ADB-DAILY-SELECTION-PREFLIGHT-0.1');
   else assert.throws(()=>ctx.adbValidateDailySelectionPreflightV1(build()));
 });
+
+test('strict daily JS agrees with Python CLI on synthetic editorial evidence',()=>{
+  const cp=require('node:child_process'), os=require('node:os'), path=require('node:path');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'adb-selection-parity-'));
+  try {
+    for(const [name,build,expected] of cases) {
+      // The pending-envelope wrapper intentionally enforces an additional
+      // live transport boundary; Python also accepts legacy JSON-only notes.
+      if(name.includes('suffix')) continue;
+      const file=path.join(dir,'synthetic.json');
+      fs.writeFileSync(file,JSON.stringify(build()),{encoding:'utf8',mode:0o600});
+      const result=cp.spawnSync('python',['scripts/validate_selection_notes.py',file],{encoding:'utf8'});
+      if(result.error) throw result.error;
+      assert.ok(result.status===0||result.status===1, 'Python CLI failed to execute');
+      assert.equal(result.status===0,expected,'Python CLI: '+name);
+    }
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});

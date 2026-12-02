@@ -3,7 +3,7 @@
 Contract: `ADB-SELECTION-NOTE-1`
 Approved implementation scope: 2026-10-06
 Activation: next normal generation after this change is merged to main.
-Editorial contracts remain `ADB-DAILY-PROD-2.0` / `ADB-V2-SELECT-1.0`; all weights, thresholds and control limits are unchanged.
+Editorial contracts remain `ADB-DAILY-PROD-2.1` / `ADB-V2-SELECT-1.0`; all weights, thresholds and control limits are unchanged.
 
 ## Storage and ownership
 

@@ -289,7 +289,7 @@ def validate(bundle, *, require_mfy_research=False):
         note = decode_note(row.get("notes"))
         require(note.get("schema") == "ADB-SELECTION-NOTE-1", "note schema mismatch")
         require(note.get("selection_spec") == "ADB-V2-SELECT-1.0" and
-                note.get("production_spec") == "ADB-DAILY-PROD-2.0", "specification mismatch")
+                note.get("production_spec") == "ADB-DAILY-PROD-2.1", "specification mismatch")
         require(note.get("run_id") == bundle.get("run_id") and text(note.get("run_id")), "run mismatch")
         require(note.get("cutoff") == bundle["cutoff"], "cutoff mismatch")
         c = note.get("candidate", {})

@@ -30,7 +30,7 @@ for section, items, lane in groups:
             top.append(copy.deepcopy(c))
         if lane == 'mfy':
             mfy.append(copy.deepcopy(c))
-        note = dict(schema='ADB-SELECTION-NOTE-1', production_spec='ADB-DAILY-PROD-2.0',
+        note = dict(schema='ADB-SELECTION-NOTE-1', production_spec='ADB-DAILY-PROD-2.1',
                     selection_spec='ADB-V2-SELECT-1.0', run_id=run,
                     cutoff='2026-10-07T08:00:00-05:00', candidate=c)
         bindings.append(dict(section=section, index=index, key=key, category='Synthetic QA'))

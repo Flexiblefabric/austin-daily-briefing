@@ -5,7 +5,7 @@
 ## Routine automation
 
 - **subscriber_processor** — live — every 6 hours
-- **daily_generation** — live — 08:00 America/Chicago
+- **daily_generation** — paused — 08:00 America/Chicago
 - **welcome_dispatch** — live — hourly — `dispatchQueuedWelcomeMessagesViaResendV1`
 - **daily_dispatch** — live — hourly — `dispatchQueuedDailyBriefingsViaResendV1`
 - **documentation_sync** — live — on PROJECT_STATE.json or generator changes to main — `python scripts/docs_sync.py update`

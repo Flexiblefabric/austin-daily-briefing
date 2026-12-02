@@ -53,7 +53,7 @@ def fixture():
                               "checks": [{"query_or_path": "Commission agenda and supporting records",
                                           "finding": "Only procedural approvals; no substantive discovery.",
                                           "source": source()}]}}
-    note = {"schema": "ADB-SELECTION-NOTE-1", "production_spec": "ADB-DAILY-PROD-2.0",
+    note = {"schema": "ADB-SELECTION-NOTE-1", "production_spec": "ADB-DAILY-PROD-2.1",
             "selection_spec": "ADB-V2-SELECT-1.0", "run_id": "SYNTHETIC-RUN", "cutoff": CUTOFF,
             "candidate": c, "context": context}
     bundle = {"run_id": "SYNTHETIC-RUN", "cutoff": CUTOFF, "history_complete": True,

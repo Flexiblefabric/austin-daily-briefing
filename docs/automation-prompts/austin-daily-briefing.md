@@ -1,6 +1,6 @@
 # Austin Daily Briefing — Canonical Automation Prompt
 
-**Specification ID:** `ADB-DAILY-PROD-2.0`
+**Specification ID:** `ADB-DAILY-PROD-2.1`
 **Lifecycle:** Active — first edition 2026-10-04  
 **Schedule:** Daily at 08:00 America/Chicago  
 **Scheduler task ID:** `6a91bd2144d081918d9d54d5c14d1175`  
@@ -17,7 +17,7 @@ Use this version only for edition dates on or after 2026-10-04 America/Chicago. 
 
 SOURCE RETRIEVAL
 Resolve the current main commit through the GitHub API, then retrieve this prompt and its required standards at that exact commit. Check returned blob identity against that revision when a mutable-ref response appears stale. A stale cached main response must not cause execution against an older contract.
-Before production work, read this exact file from current GitHub `main` using the connected GitHub contents API. The raw.githubusercontent.com URL may be consulted, but a cached, stale, or unavailable raw response must not replace the current `main` copy. Require Specification ID ADB-DAILY-PROD-2.0, docs/v2-selection-spec.md with Specification ID ADB-V2-SELECT-1.0, and the supporting standards named in the scheduler prompt. If the current `main` copy or a required standard cannot be verified, stop this attempt and report the specific retrieval failure. Never treat an unverified cached copy as production authorization.
+Before production work, read this exact file from current GitHub `main` using the connected GitHub contents API. The raw.githubusercontent.com URL may be consulted, but a cached, stale, or unavailable raw response must not replace the current `main` copy. Require Specification ID ADB-DAILY-PROD-2.1, docs/v2-selection-spec.md with Specification ID ADB-V2-SELECT-1.0, and the supporting standards named in the scheduler prompt. If the current `main` copy or a required standard cannot be verified, stop this attempt and report the specific retrieval failure. Never treat an unverified cached copy as production authorization.
 
 Produce and queue the Austin Daily Briefing each morning from the authorized production subscriber state. Native customization is the public customization path; the Google customization form remains an operator/fallback path during observation. Other intake routes follow the current production configuration. The Resend Apps Script dispatcher—not this automation—owns external delivery.
 
@@ -89,6 +89,16 @@ Use the connected-tool JavaScript execution facility to evaluate only those two 
 
 SOURCE-LINK PRESENTATION
 Follow `docs/source-link-standard.md` (`ADB-LINKS-1.0`). For every Top Story, Under the Radar item, More for You item, and sourced Friday recap item, keep the headline unlinked and place visible publisher-named source links after the summary and Why It Matters. Use `Source: [Publisher] →` for each editorial source; repeat the complete label for multiple sources. Do not use generic or document-type-only labels such as `Read more`, `Read the report`, `Read the announcement`, `See the details`, or `Agenda`. Source badges identify source type but never replace publisher attribution. Use `Event details: [Organizer or venue] →` for events and `Forecast: National Weather Service →` for weather. In HTML, make each source link an underlined inline-block with strong contrast, at least 16px text, comfortable vertical padding, and inline CSS. In plain text, use the same label and publisher, followed on the next line by the raw URL. Preserve the same destinations and order in HTML and plain text.
+
+PRE-WRITE EDITORIAL ALIAS BARRIER — ADB-DAILY-PROD-2.1
+
+The complete editorial repeat and alias audit is a hard pre-write gate. It must finish for every proposed profile before the first Outbound Messages or Briefing History append. A later editorial audit is not an acceptable substitute because any row with Status=Queued can be picked up by the independent Resend dispatcher.
+
+For every selected candidate, compare actual delivered production history by exact normalized key, normalized headline, stable semantic topic, named entities, underlying event, and outcome. A changed key, punctuation, shorter headline, synonym, or different framing does not make the same event new. Review the complete eligible shared and personalized slates and the final structured history notes. Treat ambiguous overlap as a repeat until source evidence establishes a substantive new development.
+
+Known collision to check explicitly: the Crockett High School teacher/Jeopardy topic delivered on 2026-11-26 under normalized key `crockett-teacher-jeopardy-wins-nov24-2026`. Do not select the same event/outcome again unless a precise, source-verified material change meets the existing repeat-evidence contract. If it does not, replace it and rerun final selection, note validation, rendering, and payload validation for every affected profile before any write.
+
+The post-write readback is limited to schema, exact field values, uniqueness, and queue/history consistency. It must not introduce a deferred editorial repeat decision. If any candidate collision, missing source evidence, alias uncertainty, or editorial defect remains unresolved, stop before all queue/history writes, mark Morning Briefing Failed with the exact pre-write stage, and preserve all existing records unchanged.
 
 PRE-QUEUE VALIDATION
 Complete the V2 selection contract's internal audit and pre-queue checks, including both score sums, all MFY minimums, actual-history repeat controls, independent Under the Radar provenance, source status, and documented displacement limits. Keep internal scores and control labels out of reader-facing copy.

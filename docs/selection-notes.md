@@ -86,3 +86,28 @@ This is a generation-task preflight, not an Apps Script dispatcher hook. It does
 
 For short-term analysis, parse Notes, group by run/profile, use the single context carrier, and compare selected items with the retained original slates. Keep audit absence distinct from an explicit `none` decision. Do not retroactively label October 4–6 as passing this format. Observe the first normal post-merge edition before closing V2-10.
 
+
+## Staged connected-runtime daily preflight (not production authorization)
+
+The daily generator currently requires the Python CLI above. The December 2
+failure exposed two separate problems: unfinished enabled-interest research and
+the missing actual CLI execution. Do not turn either into an empty successful
+edition. A synthetic connected-tool probe confirmed the existing JavaScript
+newsletter renderer and layout validator can execute in that environment.
+
+A staged pure-JavaScript adapter, `scripts/daily_selection_preflight.js`, combines
+the pinned `apps-script/SelectionEvidenceContract.gs` base gate with the strict
+daily MFY research rules and exact delivery-pending Notes envelope. It performs
+no I/O, writes or sends. The existing DEV publisher interface remains unchanged.
+The adapter is **not** approved as a substitute for the live Python CLI. The
+synthetic CI comparison exercises both strict validators; any disagreement
+blocks promotion. This evidence does not establish actual research completeness,
+semantic alias review, payload parity, or an installed production runtime.
+
+Before any separate promotion: verify full strict Python/JS parity (including
+negative cases), probe the actual scheduled runtime with synthetic inputs, review
+and explicitly authorize the canonical prompt/registry transition, and run a
+controlled end-to-end rehearsal. Keep the pre-write alias barrier, research,
+score thresholds, complete history, saved preferences, renderer, exact queue
+schema and coordinated write/readback gates intact. Never send a fixture or
+commit private production snapshots.

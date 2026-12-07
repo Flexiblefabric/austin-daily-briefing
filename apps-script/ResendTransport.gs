@@ -742,6 +742,20 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
       throw new Error('Unmatched daily delivery attempts require review: ' + savedKeys.size + '.');
     }
 
+    // ADB editions contain day-relative weather and events. Reconcile saved
+    // receipts above for any date, but never submit an older live edition,
+    // including an uncertain attempt. Preserve the original rows and journal.
+    const dispatchDate = Utilities.formatDate(new Date(), 'America/Chicago', 'yyyy-MM-dd');
+    const withheldOutOfDateRuns = new Set();
+    function hasCurrentLiveRun(row) {
+      const messageId = String(row['Message ID'] || '').trim();
+      if (!messageId.startsWith('DAILY-LIVE:')) return true;
+      const runId = String(row['Run ID'] || '').trim();
+      if (runId.startsWith(dispatchDate + '-')) return true;
+      withheldOutOfDateRuns.add(runId || '[missing Run ID]');
+      return false;
+    }
+
     const blockedLayoutRuns = new Set();
     const blockedHistoryRuns = new Set();
     let layoutFailure = '';
@@ -766,7 +780,7 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
       const pendingLayouts = queue.rows.filter(function(entry) {
         const row = entry.values;
         return String(row.Status || '').trim() === 'Queued' &&
-          row['Template ID'] === ADB_RESEND.DAILY_TEMPLATE_ID;
+          row['Template ID'] === ADB_RESEND.DAILY_TEMPLATE_ID && hasCurrentLiveRun(row);
       });
       pendingLayouts.forEach(function(entry) {
         const queuedRunId = String(entry.values['Run ID'] || '').trim();
@@ -844,7 +858,8 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
       const row = entry.values;
       const runId = String(row['Run ID'] || '').trim();
       if (String(row.Status || '').trim() !== 'Queued' ||
-          blockedLayoutRuns.has(runId) || !eligibleDailyRecipient(row)) return;
+          !hasCurrentLiveRun(row) || blockedLayoutRuns.has(runId) ||
+          !eligibleDailyRecipient(row)) return;
       const matches = matchingHistory(row);
       if (!matches.length || matches.some(function(item) {
         return String(item.values['Delivery Status'] || '').trim().toUpperCase() !== 'PENDING' ||
@@ -870,7 +885,7 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
       const textBody = String(row['Plain Text'] || '');
       const htmlBody = String(row.HTML || '');
       const runId = String(row['Run ID'] || '').trim();
-      if (blockedLayoutRuns.has(runId) || blockedHistoryRuns.has(runId)) {
+      if (!hasCurrentLiveRun(row) || blockedLayoutRuns.has(runId) || blockedHistoryRuns.has(runId)) {
         skipped++;
         return;
       }
@@ -955,7 +970,8 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
     const report = {mode: mode, sent: sent, skipped: skipped, transport: 'Resend',
       reconciled: reconciled, reviewRows: reviewRows,
       blockedLayoutRuns: Array.from(blockedLayoutRuns),
-      blockedHistoryRuns: Array.from(blockedHistoryRuns)};
+      blockedHistoryRuns: Array.from(blockedHistoryRuns),
+      withheldOutOfDateRuns: Array.from(withheldOutOfDateRuns)};
     Logger.log(JSON.stringify(report));
     if (!sent && !reconciled && layoutFailure) throw new Error(layoutFailure);
     return report;

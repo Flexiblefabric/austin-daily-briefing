@@ -98,8 +98,10 @@ test('rejects missing footer mark',()=>{
 
 function simulateDispatch(htmlBodies, withContract=true, previousBlockedIndex=null, layoutGuardMode='ENFORCE', runIds=[], absentHistory=[]) {
   const sent=[], writes=[];
+  const today='2026-12-07';
+  const dated=id=>/^\d{4}-\d{2}-\d{2}-/.test(id)?id:today+'-'+id;
   const profiles=htmlBodies.map((h,i)=>({
-    email:'test'+i+'@example.org',profile:'P'+(i+1),run:runIds[i] || ('RUN-'+(i+1)),
+    email:'test'+i+'@example.org',profile:'P'+(i+1),run:dated(runIds[i] || ('RUN-'+(i+1))),
     html:h
   }));
   const columns={
@@ -125,8 +127,8 @@ function simulateDispatch(htmlBodies, withContract=true, previousBlockedIndex=nu
     blocked.values.Status='Failed';
     blocked.values.Notes='Rendering validation blocked delivery (ADB-DAILY-HTML-1.0): interrupted pass';
     history[previousBlockedIndex].values['Delivery Status']='Failed';
-    for (const queued of queue) queued.values['Run ID']='SAME-RUN';
-    for (const pending of history) pending.values['Run ID']='SAME-RUN';
+    for (const queued of queue) queued.values['Run ID']=dated('SAME-RUN');
+    for (const pending of history) pending.values['Run ID']=dated('SAME-RUN');
   }
   const sheet=name=>({
     name,
@@ -148,7 +150,7 @@ function simulateDispatch(htmlBodies, withContract=true, previousBlockedIndex=nu
       getProperties:()=>({...journal}), setProperty:(key,value)=>{journal[key]=value;},
       deleteProperty:key=>{delete journal[key];}})},
     SpreadsheetApp:{openById:()=>({getSheetByName:sheet}),flush(){}},
-    Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},
+    Utilities:{formatDate:(_d,zone,fmt)=>{assert.equal(zone,'America/Chicago');assert.equal(fmt,'yyyy-MM-dd');return today;},DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},
       computeDigest:(algorithm,value)=>crypto.createHash(algorithm).update(value).digest(),
       base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url')},
     Logger:{log(){}},Set,Date,JSON
@@ -247,7 +249,7 @@ test('an earlier run missing history cannot send or block a complete later run',
   assert.equal(run.sent.length,1);
   assert.deepEqual(run.queue.map(e=>e.values.Status),['Queued','Queued','Sent']);
   assert.deepEqual(run.history.map(e=>e.values['Delivery Status']),['Pending','Sent']);
-  assert.deepEqual(Array.from(run.result.blockedHistoryRuns),['OLD']);
+  assert.deepEqual(Array.from(run.result.blockedHistoryRuns),['2026-12-07-OLD']);
 });
 test('an earlier run rejected for layout cannot mutate or block a complete later run',()=>{
   const invalid=approved.replace(/color:#8f1717/g,'color:#1f2933');
@@ -255,5 +257,14 @@ test('an earlier run rejected for layout cannot mutate or block a complete later
   if(run.error) throw run.error;
   assert.equal(run.sent.length,1);
   assert.deepEqual(run.queue.map(e=>e.values.Status),['Failed','Failed','Sent']);
-  assert.deepEqual(Array.from(run.result.blockedLayoutRuns),['OLD']);
+  assert.deepEqual(Array.from(run.result.blockedLayoutRuns),['2026-12-07-OLD']);
+});
+
+test('a complete older edition is withheld even with a valid layout and history',()=>{
+  const run=simulateDispatch([approved,approved],true,null,'ENFORCE',['2026-12-06-OLD','NEW']);
+  if(run.error) throw run.error;
+  assert.equal(run.sent.length,1);
+  assert.deepEqual(run.queue.map(e=>e.values.Status),['Queued','Sent']);
+  assert.deepEqual(run.history.map(e=>e.values['Delivery Status']),['Pending','Sent']);
+  assert.deepEqual(Array.from(run.result.withheldOutOfDateRuns),['2026-12-06-OLD']);
 });

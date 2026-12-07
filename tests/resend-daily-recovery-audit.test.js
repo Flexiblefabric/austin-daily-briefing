@@ -11,20 +11,22 @@ const profile = 'QA-ONLY';
 const run = 'SYNTHETIC-RUN';
 const messageId = 'DAILY-RESEND-QA:' + profile + ':' + run;
 
-function fixture({failWrite, loseResponse, failReceipt, failFlush, rejectRequest} = {}) {
+function fixture({failWrite, loseResponse, failReceipt, failFlush, rejectRequest, datedLive=false} = {}) {
+  const runId = datedLive ? "2026-11-08-morning-resend-live" : run;
+  const deliveryId = datedLive ? "DAILY-LIVE:" + profile + ":" + runId : messageId;
   let now = Date.parse("2026-11-08T20:00:00Z");
   class Clock extends Date {
     constructor() { super(now); }
     static now() { return now; }
   }
   const queue = {
-    'Message ID': messageId, 'Profile ID': profile, Email: email,
+    'Message ID': deliveryId, 'Profile ID': profile, Email: email,
     'Template ID': 'DAILY_BRIEFING_V1', Status: 'Queued', Subject: 'Synthetic',
     'Sent At / Gmail ID': '', Notes: '', 'Plain Text': 'Synthetic',
-    HTML: '<p>Synthetic</p>', 'Run ID': run
+    HTML: '<p>Synthetic</p>', 'Run ID': runId
   };
   const history = {
-    'Run ID': run, 'Profile ID': profile, Notes: 'Synthetic',
+    'Run ID': runId, 'Profile ID': profile, Notes: 'Synthetic',
     'Delivery Status': 'Pending', 'Provider Message ID': ''
   };
   const tables = {
@@ -45,6 +47,7 @@ function fixture({failWrite, loseResponse, failReceipt, failFlush, rejectRequest
   const context = vm.createContext({
     Date: Clock,
     Utilities: {
+      formatDate: (date, timeZone) => new Intl.DateTimeFormat('sv-SE', {timeZone}).format(date),
       DigestAlgorithm: {SHA_256: 'sha256'},
       Charset: {UTF_8: 'utf8'},
       computeDigest: (algorithm, value) => crypto.createHash(algorithm).update(value).digest(),
@@ -97,7 +100,7 @@ function fixture({failWrite, loseResponse, failReceipt, failFlush, rejectRequest
       assert.equal(url, 'https://api.resend.com/emails');
       assert.equal(JSON.parse(options.payload).to[0], email);
       const key = options.headers['Idempotency-Key'];
-      assert.equal(key, messageId);
+      assert.equal(key, deliveryId);
       assert.ok(Object.keys(properties).some(key => key.startsWith('ADB_RESEND_DAILY_ATTEMPT_V1_')));
       requests++;
       if (requests === rejectRequest) {
@@ -125,6 +128,7 @@ function fixture({failWrite, loseResponse, failReceipt, failFlush, rejectRequest
   return {
     dispatch: () => context.dispatchQueuedDailyBriefingsViaResendV1(),
     expireProviderKeys() { keys.clear(); now += 24 * 60 * 60 * 1000; },
+    advanceToNextEdition() { now += 12 * 60 * 60 * 1000; },
     attempts: () => Object.keys(properties).filter(key => key.startsWith('ADB_RESEND_DAILY_ATTEMPT_V1_')).length,
     subscriber: tables.Subscribers,
     counts: () => ({requests, acceptances}),
@@ -202,4 +206,21 @@ test('explicit rejection fails a new send but preserves an earlier uncertain att
   assert.equal(replay.queue.Status, 'Queued');
   assert.equal(replay.attempts(), 1);
   assert.deepEqual(replay.counts(), {requests: 2, acceptances: 1});
+});
+
+test('a prior edition keeps confirmed receipt reconciliation but not an uncertain replay', () => {
+  const receipt = fixture({datedLive:true, failWrite:'Briefing History/Provider Message ID'});
+  assert.throws(receipt.dispatch, /Injected Sheets/);
+  receipt.advanceToNextEdition();
+  assert.equal(receipt.dispatch().reconciled, 1);
+  assert.deepEqual(receipt.counts(), {requests:1, acceptances:1});
+  assert.equal(receipt.queue.Status, 'Sent');
+
+  const uncertain = fixture({datedLive:true, loseResponse:true});
+  assert.throws(uncertain.dispatch, /Injected lost provider response/);
+  uncertain.advanceToNextEdition();
+  assert.equal(uncertain.dispatch().sent, 0);
+  assert.deepEqual(uncertain.counts(), {requests:1, acceptances:1});
+  assert.equal(uncertain.queue.Status, 'Queued');
+  assert.equal(uncertain.attempts(), 1);
 });

@@ -742,10 +742,26 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
       throw new Error('Unmatched daily delivery attempts require review: ' + savedKeys.size + '.');
     }
 
+    // ADB editions contain day-relative weather and events. Reconcile saved
+    // receipts above for any date, but never submit an older live edition,
+    // including an uncertain attempt. Preserve the original rows and journal.
+    const dispatchDate = Utilities.formatDate(new Date(), 'America/Chicago', 'yyyy-MM-dd');
+    const withheldOutOfDateRuns = new Set();
+    function hasCurrentLiveRun(row) {
+      const messageId = String(row['Message ID'] || '').trim();
+      if (!messageId.startsWith('DAILY-LIVE:')) return true;
+      const runId = String(row['Run ID'] || '').trim();
+      if (runId.startsWith(dispatchDate + '-')) return true;
+      withheldOutOfDateRuns.add(runId || '[missing Run ID]');
+      return false;
+    }
+
+    const blockedLayoutRuns = new Set();
+    const blockedHistoryRuns = new Set();
+    let layoutFailure = '';
     if (layoutGuardMode === 'ENFORCE') {
-      // Release guard ADB-DAILY-HTML-1.0: check all pending HTML/text pairs
-      // BEFORE any provider call. Invalid payloads fail the whole pending batch,
-      // preventing the next hourly pass from partially delivering the same batch.
+      // Validate all pending payloads before any new send, but limit rejection
+      // to the affected Run ID so incomplete older editions cannot block later ones.
       if (typeof adbValidateDailyNewsletterPayload_ !== 'function') {
         throw new Error('Missing DailyNewsletterContract.gs: production dispatcher source parity failure.');
       }
@@ -764,7 +780,7 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
       const pendingLayouts = queue.rows.filter(function(entry) {
         const row = entry.values;
         return String(row.Status || '').trim() === 'Queued' &&
-          row['Template ID'] === ADB_RESEND.DAILY_TEMPLATE_ID;
+          row['Template ID'] === ADB_RESEND.DAILY_TEMPLATE_ID && hasCurrentLiveRun(row);
       });
       pendingLayouts.forEach(function(entry) {
         const queuedRunId = String(entry.values['Run ID'] || '').trim();
@@ -790,14 +806,20 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
         }
       });
       if (invalidLayouts.length) {
+        invalidLayouts.forEach(function(bad) { blockedLayoutRuns.add(bad.runId); });
+        // Without identity, there is no safe way to attribute this rejection.
+        if (blockedLayoutRuns.has('')) {
+          throw new Error('Daily newsletter contract rejected a payload without a Run ID.');
+        }
         pendingLayouts.forEach(function(entry) {
+          if (!blockedLayoutRuns.has(String(entry.values['Run ID'] || '').trim())) return;
           // An unresolved attempt may already have been accepted by Resend.
           if (attempts.has(entry.sheetRow)) return;
           const row = entry.values;
           const failed = invalidLayouts.find(function(bad) { return bad.sheetRow === entry.sheetRow; });
           const reason = failed ? failed.problem :
             'Batch blocked because another queued daily payload violated the newsletter contract.';
-          // Fail ALL Queued daily rows in this invocation, never an existing Sent row.
+          // Fail only queued siblings in a rejected run, never an existing Sent row.
           queueSheet.getRange(entry.sheetRow, queueColumns.Notes)
             .setValue(('Rendering validation blocked delivery (ADB-DAILY-HTML-1.0): ' + reason).slice(0,1000));
           queueSheet.getRange(entry.sheetRow, queueColumns.Status).setValue('Failed');
@@ -810,12 +832,44 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
             historySheet.getRange(item.sheetRow, historyColumns['Delivery Status']).setValue('Failed');
           });
         });
-        throw new Error('Daily newsletter contract rejected ' + invalidLayouts.length +
-          ' of ' + pendingLayouts.length + ' queued editions; entire batch blocked before Resend: ' +
-          invalidLayouts.map(function(bad) { return bad.runId + '/' + bad.profileId + ': ' + bad.problem; })
-            .join(' || ').slice(0,1400));
+        layoutFailure = 'Daily newsletter contract rejected ' + invalidLayouts.length +
+          ' queued editions; affected runs blocked before Resend: ' +
+          invalidLayouts.map(function(bad) { return bad.runId + ': ' + bad.problem; })
+            .join(' || ').slice(0,1400);
+        Logger.log(layoutFailure);
       }
     }
+    function eligibleDailyRecipient(row) {
+      const email = String(row.Email || '').trim().toLowerCase();
+      const profileId = String(row['Profile ID'] || '').trim();
+      const emailMatches = activeByEmail[email] || [];
+      const profileMatches = activeByProfile[profileId] || [];
+      return (mode !== 'CONTROLLED' || allowlist.has(email)) &&
+        emailMatches.length === 1 && profileMatches.length === 1 &&
+        String(emailMatches[0]['Profile ID'] || '').trim() === profileId &&
+        String(profileMatches[0].Email || '').trim().toLowerCase() === email;
+    }
+
+    // Check eligible siblings across each run before sending any of them.
+    // Preserve original queue/history state and attempt keys for operator review.
+    // This detects absent or conflicting history, not missing individual items
+    // within a nonempty history set (which requires a verified run manifest).
+    dailyRows.forEach(function(entry) {
+      const row = entry.values;
+      const runId = String(row['Run ID'] || '').trim();
+      if (String(row.Status || '').trim() !== 'Queued' ||
+          !hasCurrentLiveRun(row) || blockedLayoutRuns.has(runId) ||
+          !eligibleDailyRecipient(row)) return;
+      const matches = matchingHistory(row);
+      if (!matches.length || matches.some(function(item) {
+        return String(item.values['Delivery Status'] || '').trim().toUpperCase() !== 'PENDING' ||
+          String(item.values['Provider Message ID'] || '').trim();
+      })) blockedHistoryRuns.add(runId);
+    });
+    if (blockedHistoryRuns.has('')) {
+      throw new Error('Queued daily edition has no Run ID for history reconciliation.');
+    }
+
     let sent = 0;
     let skipped = 0;
 
@@ -831,6 +885,10 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
       const textBody = String(row['Plain Text'] || '');
       const htmlBody = String(row.HTML || '');
       const runId = String(row['Run ID'] || '').trim();
+      if (!hasCurrentLiveRun(row) || blockedLayoutRuns.has(runId) || blockedHistoryRuns.has(runId)) {
+        skipped++;
+        return;
+      }
 
       if (!messageId || messageId.length > 256 || messageCounts.get(messageId) !== 1 ||
           !/^DAILY-(?:RESEND-QA|LIVE):/.test(messageId)) {
@@ -845,17 +903,7 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
       if (String(row['Sent At / Gmail ID'] || '').trim()) {
         throw new Error('Queued daily row already has a provider ID at row ' + entry.sheetRow + '.');
       }
-      if (mode === 'CONTROLLED' && !allowlist.has(email)) {
-        if (attempts.has(entry.sheetRow)) reviewRows.push(entry.sheetRow);
-        skipped++;
-        return;
-      }
-
-      const emailMatches = activeByEmail[email] || [];
-      const profileMatches = activeByProfile[profileId] || [];
-      if (emailMatches.length !== 1 || profileMatches.length !== 1 ||
-          String(emailMatches[0]['Profile ID'] || '').trim() !== profileId ||
-          String(profileMatches[0].Email || '').trim().toLowerCase() !== email) {
+      if (!eligibleDailyRecipient(row)) {
         if (attempts.has(entry.sheetRow)) reviewRows.push(entry.sheetRow);
         skipped++;
         return;
@@ -920,8 +968,12 @@ function dispatchQueuedDailyBriefingsViaResendV1() {
     });
 
     const report = {mode: mode, sent: sent, skipped: skipped, transport: 'Resend',
-      reconciled: reconciled, reviewRows: reviewRows};
+      reconciled: reconciled, reviewRows: reviewRows,
+      blockedLayoutRuns: Array.from(blockedLayoutRuns),
+      blockedHistoryRuns: Array.from(blockedHistoryRuns),
+      withheldOutOfDateRuns: Array.from(withheldOutOfDateRuns)};
     Logger.log(JSON.stringify(report));
+    if (!sent && !reconciled && layoutFailure) throw new Error(layoutFailure);
     return report;
   } finally {
     lock.releaseLock();
